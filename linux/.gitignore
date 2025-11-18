@@ -1,0 +1,38 @@
+# Ignore build artifacts and local configuration
+
+# Build system output
+/build/tmp/
+/build/downloads/
+/build/sstate-cache/
+/build/build-*
+
+# Final output artifacts
+/output/
+
+# Prebuilt rootfs
+/prebuilt-rootfs/
+
+# Toolchain
+/toolchain/
+
+# Common generated files
+*.o
+*.elf
+*.bin
+*.img
+*.rom
+*.iso
+*.sdk/
+*.ipk
+*.deb
+*.rpm
+
+# Local editor/IDE configuration
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Miscellaneous
+*.log
+debug/

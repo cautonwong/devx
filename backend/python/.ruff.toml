@@ -1,0 +1,44 @@
+# Configuration for Ruff
+# https://beta.ruff.rs/docs/configuration/
+target-version = "py310"
+line-length = 100
+select = [
+    "E",  # pycodestyle errors
+    "W",  # pycodestyle warnings
+    "F",  # Pyflakes
+    "I",  # Isort
+    "N",  # pep8-naming
+    "D",  # pydocstyle
+    "UP", # pyupgrade
+    "C",  # flake8-comprehensions
+    "B",  # flake8-bugbear
+    "A",  # flake8-builtins
+    "ANN", # flake8-annotations
+    "ASYNC", # flake8-async
+    "S",  # flake8-bandit
+    "TID", # flake8-tidy-imports
+    "PERF", # perflint
+    "RUF", # Ruff-specific rules
+]
+ignore = [
+    "D100", # Missing docstring in public module
+    "D104", # Missing docstring in public package
+    "D105", # Missing docstring in public method
+    "D107", # Missing docstring in __init__
+    "ANN101", # Missing type annotation for `self` in method
+    "ANN102", # Missing type annotation for `cls` in classmethod
+]
+exclude = [
+    ".venv",
+    "__pycache__",
+    "migrations",
+]
+
+[flake8-annotations]
+allow-untyped-decorators = true
+allow-untyped-arguments = true
+
+[isort]
+known-first-party = ["app"]
+force-single-line = true
+combine-as-imports = true

@@ -1,0 +1,31 @@
+[package]
+name = "rust-backend-examples"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+actix-web = "4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+dotenv = "0.15" # For loading .env files
+
+# For 02-postgres-api
+sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "postgres", "macros", "uuid", "chrono"] }
+tokio = { version = "1.0", features = ["full"] }
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1.0", features = ["serde", "v4"] }
+
+[dev-dependencies]
+cargo-watch = "8"
+
+[[bin]]
+name = "01-basic-server"
+path = "01-basic-server/src/main.rs"
+
+[[bin]]
+name = "02-postgres-api"
+path = "02-postgres-api/src/main.rs"
+
+[[bin]]
+name = "03-full-api"
+path = "03-full-api/src/main.rs"

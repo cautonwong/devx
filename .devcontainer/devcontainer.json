@@ -1,0 +1,26 @@
+// .devcontainer/devcontainer.json
+{
+	"name": "Embedded BSP Dev Environment",
+
+	// Use the docker-compose.yml file to define the container
+	"dockerComposeFile": "./docker-compose.yml",
+
+	// The name of the service in docker-compose.yml to use
+	"service": "devcontainer",
+
+	// The path to the workspace folder inside the container
+	"workspaceFolder": "/workspaces/devx",
+
+	// VS Code settings to apply inside the container
+	"settings": {
+		"terminal.integrated.shell.linux": "/bin/bash"
+	},
+
+	// Extensions to install in VS Code inside the container
+	"extensions": [
+		"ms-vscode.cpptools",
+		"ms-vscode.cpptools-extension-pack",
+		"ms-vscode.makefile-tools",
+		"eamodio.gitlens"
+	]
+}

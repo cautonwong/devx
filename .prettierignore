@@ -1,0 +1,39 @@
+# Ignore artifacts
+build/
+dist/
+output/
+.next/
+.turbo/
+node_modules/
+.venv/
+.mypy_cache/
+.pytest_cache/
+__pycache__/
+
+# Ignore specific files
+*.min.js
+*.min.css
+package-lock.json
+yarn.lock
+
+# Ignore dotfiles (except .prettierrc.json)
+.*
+
+# Ignore generated files
+*.gen.ts
+*.pb.go
+
+# Ignore large binary files
+*.bin
+*.img
+*.tar
+*.tar.gz
+*.zip
+*.xz
+*.bz2
+
+# Ignore specific directories
+downloads/
+toolchain/
+prebuilt-rootfs/
+sources/

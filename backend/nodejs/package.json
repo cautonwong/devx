@@ -1,0 +1,25 @@
+{
+  "name": "nodejs-backend-examples",
+  "version": "1.0.0",
+  "description": "Node.js backend examples for the devx boilerplate",
+  "main": "index.js",
+  "scripts": {
+    "start-01": "node 01-basic-server/server.js",
+    "dev-01": "nodemon 01-basic-server/server.js",
+    "start-02": "node 02-postgres-api/server.js",
+    "dev-02": "nodemon 02-postgres-api/server.js",
+    "start-03": "node 03-full-api/server.js",
+    "dev-03": "nodemon 03-full-api/server.js"
+  },
+  "keywords": [],
+  "author": "BSP Boilerplate",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.18.2",
+    "pg": "^8.11.3",
+    "@devx/ts-utils": "1.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}

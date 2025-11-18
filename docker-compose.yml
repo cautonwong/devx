@@ -1,0 +1,65 @@
+# docker-compose.yml
+#
+# This file defines the services, networks, and volumes for the
+# Docker-based development environment.
+
+version: '3.8'
+
+services:
+  devcontainer:
+    # Build the container from the Dockerfile in the project root
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        - FLUTTER_VERSION=${FLUTTER_VERSION}
+    
+    volumes:
+      # Mount the entire project directory to the workspace in the container
+      - .:/workspaces/devx:cached
+
+      # Mount the named volume for the central download cache.
+      # This persists all downloaded SDKs, toolchains, etc. across container rebuilds.
+      - downloads:/workspaces/devx/downloads
+
+    # Keep the container running
+    command: sleep infinity
+
+    # This is required for ptrace-based debuggers like GDB
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp:unconfined
+    
+    # Expose ports for backend/frontend development
+    ports:
+      - "3000-9000:3000-9000" # Range for various web services
+
+  postgresql:
+    image: postgres:13
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-devdb}
+      POSTGRES_USER: ${POSTGRES_USER:-devuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  mongodb:
+    image: mongo:4.4
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-devuser}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-devpassword}
+    volumes:
+      - mongodb_data:/data/db
+    ports:
+      - "27017:27017"
+
+volumes:
+  # Define a named volume for the central download cache
+  downloads:
+  postgres_data:
+  mongodb_data:
