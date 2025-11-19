@@ -1,0 +1,9 @@
+# Buildroot config fragment for using local U-Boot source
+BR2_TARGET_UBOOT_CUSTOM_GIT=y
+BR2_TARGET_UBOOT_CUSTOM_REPO_URL="$(TOPDIR)/../sources/u-boot"
+BR2_TARGET_UBOOT_CUSTOM_REPO_VERSION="v2023.10"
+
+# Explicitly choose ONE configuration method and disable the others
+BR2_TARGET_UBOOT_USE_DEFCONFIG=y
+BR2_TARGET_UBOOT_USE_CUSTOM_CONFIG=n
+BR2_TARGET_UBOOT_DEFCONFIG="qemu_arm64_defconfig"

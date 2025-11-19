@@ -1,0 +1,13 @@
+# Buildroot config fragment for Raspberry Pi 4 Linux kernel
+# Use the local git repository
+BR2_LINUX_KERNEL_CUSTOM_GIT=y
+BR2_LINUX_KERNEL_CUSTOM_REPO_URL="$(TOPDIR)/../sources/linux"
+BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION="v6.5.8"
+
+# Use the board-specific defconfig for the Broadcom BCM2711 chip
+BR2_LINUX_KERNEL_USE_DEFCONFIG=y
+BR2_LINUX_KERNEL_DEFCONFIG="bcm2711"
+
+# Also build the Device Tree Blobs, which are essential
+BR2_LINUX_KERNEL_DTS_SUPPORT=y
+BR2_LINUX_KERNEL_INTREE_DTS_NAME="bcm2711-rpi-4-b"

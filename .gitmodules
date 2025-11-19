@@ -1,0 +1,9 @@
+[submodule "linux/sources/u-boot"]
+	path = linux/sources/u-boot
+	url = https://source.denx.de/u-boot/u-boot.git
+[submodule "linux/sources/linux"]
+	path = linux/sources/linux
+	url = https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
+[submodule "rtos/threadx/source/threadx"]
+	path = rtos/threadx/source/threadx
+	url = https://github.com/azure-rtos/threadx.git

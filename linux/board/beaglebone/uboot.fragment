@@ -1,0 +1,14 @@
+# Buildroot config fragment for BeagleBone U-Boot
+# Use the local git repository
+BR2_TARGET_UBOOT_CUSTOM_GIT=y
+BR2_TARGET_UBOOT_CUSTOM_REPO_URL="$(TOPDIR)/../sources/u-boot"
+BR2_TARGET_UBOOT_CUSTOM_REPO_VERSION="v2023.10"
+
+# Use the board-specific defconfig for the AM335x EVM
+BR2_TARGET_UBOOT_USE_DEFCONFIG=y
+BR2_TARGET_UBOOT_DEFCONFIG="am335x_evm"
+
+# BeagleBone needs a specific binary format (u-boot.img)
+BR2_TARGET_UBOOT_FORMAT_IMG=y
+BR2_TARGET_UBOOT_SPL=y
+BR2_TARGET_UBOOT_SPL_NAME="MLO"

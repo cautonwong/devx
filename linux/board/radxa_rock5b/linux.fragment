@@ -1,0 +1,13 @@
+# Buildroot config fragment for Radxa ROCK 5B Linux kernel
+# Use the local git repository
+BR2_LINUX_KERNEL_CUSTOM_GIT=y
+BR2_LINUX_KERNEL_CUSTOM_REPO_URL="$(TOPDIR)/../sources/linux"
+BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION="v6.5.8"
+
+# Use the board-specific defconfig for the Rockchip architecture
+BR2_LINUX_KERNEL_USE_DEFCONFIG=y
+BR2_LINUX_KERNEL_DEFCONFIG="rockchip"
+
+# Also build the Device Tree Blobs, which are essential
+BR2_LINUX_KERNEL_DTS_SUPPORT=y
+BR2_LINUX_KERNEL_INTREE_DTS_NAME="rk3588-rock-5b"

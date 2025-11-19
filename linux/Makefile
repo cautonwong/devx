@@ -11,6 +11,16 @@ ifeq ($(WORKFLOW),)
     $(error WORKFLOW is not set in bsp.config. Please choose one.)
 endif
 
+# --- Board-Specific Configuration ---
+# Define paths based on the selected BOARD directory
+export BOARD_DIR := $(shell pwd)/board/$(BOARD)
+export BOARD_DEFCONFIG := $(BOARD)_defconfig
+
+# Check if the board directory exists
+ifeq ($(wildcard $(BOARD_DIR)),)
+    $(error Board directory for '$(BOARD)' not found at $(BOARD_DIR))
+endif
+
 # Export variables to be used in sub-makefiles
 export BSP_DL_DIR
 
@@ -28,7 +38,7 @@ include $(WORKFLOW_MK)
 
 # --- Helper Targets ---
 
-.PHONY: help switch-workflow
+.PHONY: help switch-workflow test
 
 help:
 	@echo "BSP Build System"
@@ -39,10 +49,11 @@ help:
 	@echo "Current configuration:"
 	@echo "  WORKFLOW   = $(WORKFLOW)"
 	@echo "  BOARD      = $(BOARD)"
-	@echo "  DL_DIR     = $(BSP_DL_DIR)"
+	@echo "  BOARD_DIR  = $(BOARD_DIR)"
 	@echo ""
 	@echo "Common Targets:"
 	@echo "  build          - Build the entire system for the selected board."
+	@echo "  test           - Run automated tests for the selected board (if available)."
 	@echo "  menuconfig     - Launch the configuration menu (if supported by workflow)."
 	@echo "  qemu           - Run the built system in QEMU (if supported by board)."
 	@echo "  clean          - Remove all generated files for the current workflow."

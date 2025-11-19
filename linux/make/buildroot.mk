@@ -1,118 +1,116 @@
 # Makefile for the 'buildroot' workflow
 #
 # This workflow uses Buildroot to create a complete system from source.
+# It clones the Buildroot git repository and applies board-specific
+# configurations, patches, and overlays.
 
-.PHONY: all build clean qemu menuconfig
+.PHONY: all build clean qemu qemu-debug test menuconfig
 
 # Include the shared versions file, assuming it's at the root of the monorepo
 -include ../../versions.mk
 
-# Default target
-all: build
+# --- Configuration ---
+BUILDROOT_GIT_URL := https://github.com/buildroot/buildroot.git
+BUILDROOT_DIR := $(shell pwd)/build/buildroot
 
-BUILDROOT_URL := https://buildroot.org/downloads/buildroot-$(BUILDROOT_VERSION).tar.gz
-BUILDROOT_TARBALL := $(notdir $(BUILDROOT_URL))
-BUILDROOT_DIR := $(shell pwd)/build/buildroot-$(BUILDROOT_VERSION)
-
-# The output directory for Buildroot images
-# e.g., build/buildroot-2023.11.1/output/images
-BR_OUTPUT_DIR := $(BUILDROOT_DIR)/output
+# Define output directories based on the selected BOARD
+BR_OUTPUT_DIR := $(BUILDROOT_DIR)/output/$(BOARD)
 BR_IMAGES_DIR := $(BR_OUTPUT_DIR)/images
-
-# The final configuration file used by Buildroot
 BR_CONFIG := $(BR_OUTPUT_DIR)/.config
 
-# --- Targets ---
+# --- Main Targets ---
 
-# The main build target
+all: build
+
+# The main build target, depends on the final image.
+# Using rootfs.tar as a proxy for the whole image build.
 build: $(BR_IMAGES_DIR)/rootfs.tar
 
-# This target downloads and configures Buildroot
-$(BR_CONFIG): $(BSP_DL_DIR)/$(BUILDROOT_TARBALL)
-	@echo "--- [buildroot] Setting up Buildroot for $(BOARD) ---"
-	@mkdir -p $(shell dirname $(BUILDROOT_DIR))
-	@if [ ! -d "$(BUILDROOT_DIR)" ]; then \
-		tar -xf $(BSP_DL_DIR)/$(BUILDROOT_TARBALL) -C $(shell dirname $(BUILDROOT_DIR)); \
+# This target clones Buildroot and applies the board's defconfig.
+# It also injects board-specific patches, overlays, and config fragments.
+$(BR_CONFIG):
+	@echo "--- [buildroot] Setting up Buildroot for board: $(BOARD) ---"
+	@if [ ! -d "$(BUILDROOT_DIR)/.git" ]; then \
+		echo "--- [buildroot] Cloning Buildroot repository... ---"; \
+		git clone $(BUILDROOT_GIT_URL) $(BUILDROOT_DIR); \
 	fi
-	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) BR2_DL_DIR=$(BSP_DL_DIR) $(BOARD)
+	@cd $(BUILDROOT_DIR) && git fetch && git checkout $(BUILDROOT_VERSION)
+	@echo "--- [buildroot] Configuring for $(BOARD_DEFCONFIG) with fragments from $(BOARD_DIR) ---"
+	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) \
+		BR2_DL_DIR=$(BSP_DL_DIR) \
+		BR2_GLOBAL_PATCH_DIR=$(BOARD_DIR)/patches \
+		BR2_ROOTFS_OVERLAY=$(BOARD_DIR)/rootfs_overlay \
+		BR2_CONFIG_FRAGMENT_FILES="$(wildcard $(BOARD_DIR)/*.fragment)" \
+		$(BOARD_DEFCONFIG)
 
-# This target runs the Buildroot build process
+
+# This target runs the main Buildroot build process.
 $(BR_IMAGES_DIR)/rootfs.tar: $(BR_CONFIG)
-	@echo "--- [buildroot] Building ---"
-	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) BR2_DL_DIR=$(BSP_DL_DIR) all
+	@echo "--- [buildroot] Building system for board: $(BOARD) ---"
+	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) all
 
+# --- Helper Targets ---
 
 # Target to launch the Buildroot configuration menu
 menuconfig: $(BR_CONFIG)
 	@echo "--- [buildroot] Launching menuconfig ---"
-	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) BR2_DL_DIR=$(BSP_DL_DIR) menuconfig
+	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) menuconfig
 
 # Target to run the built system in QEMU
-# This relies on the qemu-related variables being set correctly inside Buildroot's config
 qemu: build
-	@echo "--- [buildroot] Running QEMU ---"
+	@echo "--- [buildroot] Running QEMU for board: $(BOARD) ---"
 	@if [ -f "$(BR_IMAGES_DIR)/start-qemu.sh" ]; then \
 		$(BR_IMAGES_DIR)/start-qemu.sh; \
 	else \
-		@echo "QEMU script not found. Running generic QEMU command..."; \
-		@qemu-system-aarch64 \
-			-M virt \
-			-cpu cortex-a57 \
-			-m 1024 \
-			-nographic \
-			-kernel $(BR_IMAGES_DIR)/Image \
-			-drive file=$(BR_IMAGES_DIR)/rootfs.ext2,format=raw,if=virtio \
-			-append "root=/dev/vda rw console=ttyAMA0"; \
+		@echo "QEMU script not found. Please ensure your board's Buildroot config generates it." >&2; \
+		exit 1; \
 	fi
 
 qemu-debug: build
 	@echo "--- [buildroot] Running QEMU in GDB debug mode ---"
 	@echo "--- Waiting for GDB connection on localhost:1234 ---"
-	@# Use the start-qemu.sh script if it exists, adding -s -S
 	@if [ -f "$(BR_IMAGES_DIR)/start-qemu.sh" ]; then \
 		sed 's/qemu-system-aarch64/qemu-system-aarch64 -s -S/' $(BR_IMAGES_DIR)/start-qemu.sh | sh; \
 	else \
-		@echo "QEMU script not found. Running generic QEMU command..."; \
-		@qemu-system-aarch64 \
-			-M virt \
-			-cpu cortex-a57 \
-			-m 1024 \
-			-nographic \
-			-kernel $(BR_IMAGES_DIR)/Image \
-			-drive file=$(BR_IMAGES_DIR)/rootfs.ext2,format=raw,if=virtio \
-			-append "root=/dev/vda rw console=ttyAMA0" \
-			-s -S; \
+		@echo "QEMU script not found. Please ensure your board's Buildroot config generates it." >&2; \
+		exit 1; \
 	fi
 
-# Target to clean the Buildroot output
+# Target for automated testing with QEMU
+test: build
+ifeq ($(BOARD),qemu_aarch64_virt)
+	@echo "--- [buildroot] Running automated test for board: $(BOARD) ---"
+	@set -o pipefail; \
+	qemu-system-aarch64 \
+		-M virt \
+		-cpu cortex-a57 \
+		-m 128M \
+		-nographic \
+		-kernel $(BR_IMAGES_DIR)/Image \
+		-drive file=$(BR_IMAGES_DIR)/rootfs.ext2,format=raw,if=virtio \
+		-append "root=/dev/vda rw console=ttyAMA0 init=/usr/bin/test-init.sh" \
+	| tee /dev/stderr | grep -q "AUTOMATED TEST PASSED"
+	@echo "--- [buildroot] Test PASSED ---"
+else
+	@echo "--- [buildroot] Automated test is only available for 'qemu_aarch64_virt' board."
+	@exit 1
+endif
+
+# Target to clean the Buildroot output for the current board
 clean:
-	@echo "--- [buildroot] Cleaning ---"
-	@$(MAKE) driver-clean
-	@if [ -d "$(BUILDROOT_DIR)" ]; then \
+	@echo "--- [buildroot] Cleaning output for board: $(BOARD) ---"
+	@if [ -d "$(BR_OUTPUT_DIR)" ]; then \
 		$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) distclean; \
 	fi
 	@echo "Done."
 
-# --- Driver Development & SDK ---
-DRIVER_DIR := $(shell pwd)/sources/hello_driver
-BR_KDIR := $(BR_OUTPUT_DIR)/build/linux-custom
-
-driver-build: build
-	@echo "--- [buildroot] Building Example Driver ---"
-	@$(MAKE) -C $(DRIVER_DIR) KDIR=$(BR_KDIR)
-
-driver-clean:
-	@echo "--- [buildroot] Cleaning Example Driver ---"
-	@if [ -d "$(BR_KDIR)" ]; then \
-		$(MAKE) -C $(DRIVER_DIR) clean KDIR=$(BR_KDIR); \
-	fi
-
+# --- SDK & Component Targets ---
 sdk: $(BR_CONFIG)
-	@echo "--- [buildroot] Building SDK ---"
-	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) BR2_DL_DIR=$(BSP_DL_DIR) sdk
+	@echo "--- [buildroot] Building SDK for board: $(BOARD) ---"
+	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) sdk
 
-# Forward other common targets to Buildroot
+# Forward other common targets to Buildroot (e.g., linux-menuconfig)
 linux-menuconfig uboot-menuconfig: $(BR_CONFIG)
-	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) BR2_DL_DIR=$(BSP_DL_DIR) $@
+	@$(MAKE) -C $(BUILDROOT_DIR) O=$(BR_OUTPUT_DIR) $@
 
-.PHONY: build qemu qemu-debug clean driver-build driver-clean sdk menuconfig linux-menuconfig uboot-menuconfig
+.PHONY: all build clean qemu qemu-debug test sdk menuconfig linux-menuconfig uboot-menuconfig

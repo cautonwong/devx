@@ -1,113 +1,93 @@
-# Makefile for the 'prebuilt' workflow
+# Makefile for the 'prebuilt' workflow (Refactored)
 #
-# This workflow uses a pre-built Ubuntu rootfs and compiles the kernel and
-# U-Boot from source. It relies on the top-level Makefile to download
-# all necessary tarballs into the central DOWNLOADS_DIR.
+# This workflow provides a fast build by using a pre-built toolchain and
+# rootfs, while compiling the kernel and U-Boot from local sources.
 
 .PHONY: all build clean qemu
 
 # Include the shared versions file from the root of the monorepo
 -include ../../versions.mk
 
-# Default target
-all: build
-
 # --- Configuration ---
-# For now, this workflow only supports the qemu_arm64_virt board
-ifeq ($(BOARD),qemu_arm64_virt)
+# This workflow currently only supports the qemu_aarch64_virt board
+ifeq ($(BOARD),qemu_aarch64_virt)
     export ARCH := arm64
     export CROSS_COMPILE := aarch64-none-linux-gnu-
 else
-    $(error The 'prebuilt' workflow currently only supports the BOARD 'qemu_arm64_virt'. Please change it in bsp.config)
+    $(error The 'prebuilt' workflow currently only supports the BOARD 'qemu_aarch64_virt'. Please change it in bsp.config)
 endif
 
-# --- Variables ---
-# These are now defined in the root Makefile
-# DOWNLOADS_DIR
-# TOOLCHAIN_TARBALL
-# UBOOT_TARBALL
-# KERNEL_TARBALL
-# ROOTFS_TARBALL
+# --- Source Directories (Git Submodules) ---
+UBOOT_SRC_DIR := $(shell pwd)/sources/u-boot
+KERNEL_SRC_DIR := $(shell pwd)/sources/linux
 
-# Toolchain
-TOOLCHAIN_DIR := $(shell pwd)/toolchain/$(basename $(TOOLCHAIN_TARBALL))
+# --- Build & Output Directories ---
+BUILD_DIR := $(shell pwd)/build/prebuilt/$(BOARD)
+OUTPUT_DIR := $(shell pwd)/output/prebuilt/$(BOARD)
+UBOOT_BUILD_DIR := $(BUILD_DIR)/uboot
+KERNEL_BUILD_DIR := $(BUILD_DIR)/kernel
+IMAGES_DIR := $(OUTPUT_DIR)/images
+
+# --- Toolchain ---
+TOOLCHAIN_TARBALL := gcc-arm-11.2-2022.02-x86_64-aarch64-none-linux-gnu.tar.xz
+TOOLCHAIN_DIR := $(shell pwd)/toolchain/$(basename $(basename $(TOOLCHAIN_TARBALL)))
 export PATH := $(TOOLCHAIN_DIR)/bin:$(PATH)
 
-# U-Boot
-UBOOT_VERSION := $(PREBUILT_UBOOT_VERSION)
-UBOOT_DIR := $(shell pwd)/sources/u-boot-$(UBOOT_VERSION)
-UBOOT_CONFIG := qemu_arm64_defconfig
-UBOOT_BINARY := $(UBOOT_DIR)/build/u-boot.bin
+# --- Configs (Parsed from fragments) ---
+UBOOT_DEFCONFIG := $(shell grep 'BR2_TARGET_UBOOT_DEFCONFIG=' $(BOARD_DIR)/uboot.fragment | sed 's/.*"\(.*\)"/\1/')
+KERNEL_DEFCONFIG := $(shell grep 'BR2_LINUX_KERNEL_DEFCONFIG=' $(BOARD_DIR)/linux.fragment | sed 's/.*"\(.*\)"/\1/')
+KERNEL_DTS := $(shell grep 'BR2_LINUX_KERNEL_INTREE_DTS_NAME=' $(BOARD_DIR)/linux.fragment | sed 's/.*"\(.*\)"/\1/')
 
-# Linux Kernel
-KERNEL_VERSION := $(PREBUILT_KERNEL_VERSION)
-KERNEL_DIR := $(shell pwd)/sources/linux-$(KERNEL_VERSION)
-KERNEL_CONFIG := defconfig
-KERNEL_IMAGE := $(KERNEL_DIR)/build/arch/arm64/boot/Image
+# --- Binaries & Images ---
+UBOOT_BINARY := $(UBOOT_BUILD_DIR)/u-boot.bin
+KERNEL_IMAGE := $(KERNEL_BUILD_DIR)/arch/arm64/boot/Image
+ROOTFS_TARBALL := ubuntu-jammy-arm64-rootfs.tar.gz
+ROOTFS_EXTRACT_DIR := $(BUILD_DIR)/rootfs
+ROOTFS_IMAGE := $(IMAGES_DIR)/rootfs.ext4
+QEMU_FW := $(IMAGES_DIR)/flash.bin
 
-# RootFS
-ROOTFS_DIR := $(shell pwd)/prebuilt-rootfs/ubuntu-jammy-arm64
-ROOTFS_IMAGE := $(shell pwd)/output/images/rootfs.ext4
-ROOTFS_SIZE := 2G
-
-# QEMU
-QEMU_MACHINE := virt
-QEMU_CPU := cortex-a57
-QEMU_MEMORY := 2048M
-QEMU_FW := $(shell pwd)/output/images/flash.bin
-
-# --- Targets ---
+# --- Main Targets ---
+all: build
 build: $(QEMU_FW)
 
-# --- Source Preparation Targets ---
-# These targets extract the sources from the tarballs downloaded by the root Makefile.
+# --- Toolchain & RootFS Preparation ---
 $(TOOLCHAIN_DIR)/bin/$(CROSS_COMPILE)gcc: $(DOWNLOADS_DIR)/$(TOOLCHAIN_TARBALL)
 	@echo "--- [prebuilt] Extracting Toolchain ---"
-	@mkdir -p toolchain
-	@tar -xf $(DOWNLOADS_DIR)/$(TOOLCHAIN_TARBALL) -C toolchain
+	@mkdir -p $(shell dirname $(TOOLCHAIN_DIR))
+	@tar -xf $< -C $(shell dirname $(TOOLCHAIN_DIR))
 
-$(UBOOT_DIR)/Makefile: $(DOWNLOADS_DIR)/$(UBOOT_TARBALL)
-	@echo "--- [prebuilt] Extracting U-Boot ---"
-	@mkdir -p sources
-	@tar -xf $(DOWNLOADS_DIR)/$(UBOOT_TARBALL) -C sources
-
-$(KERNEL_DIR)/Makefile: $(DOWNLOADS_DIR)/$(KERNEL_TARBALL)
-	@echo "--- [prebuilt] Extracting Linux Kernel ---"
-	@mkdir -p sources
-	@tar -xf $(DOWNLOADS_DIR)/$(KERNEL_TARBALL) -C sources
-
-$(ROOTFS_DIR): $(DOWNLOADS_DIR)/$(ROOTFS_TARBALL)
+$(ROOTFS_EXTRACT_DIR)/.extracted: $(DOWNLOADS_DIR)/$(ROOTFS_TARBALL)
 	@echo "--- [prebuilt] Extracting RootFS ---"
-	@mkdir -p $(ROOTFS_DIR)
-	@tar -xf $(DOWNLOADS_DIR)/$(ROOTFS_TARBALL) -C $(ROOTFS_DIR)
+	@mkdir -p $(ROOTFS_EXTRACT_DIR)
+	@tar -xf $< -C $(ROOTFS_EXTRACT_DIR)
+	@touch $@
 
 # --- Build Targets ---
-$(UBOOT_BINARY): $(TOOLCHAIN_DIR)/bin/$(CROSS_COMPILE)gcc $(UBOOT_DIR)/Makefile
-	@echo "--- [prebuilt] Building U-Boot ---"
-	@$(MAKE) -C $(UBOOT_DIR) O=$(UBOOT_DIR)/build $(UBOOT_CONFIG)
-	@$(MAKE) -C $(UBOOT_DIR) O=$(UBOOT_DIR)/build
+$(UBOOT_BINARY): $(TOOLCHAIN_DIR)/bin/$(CROSS_COMPILE)gcc
+	@echo "--- [prebuilt] Building U-Boot (defconfig: $(UBOOT_DEFCONFIG)) ---"
+	@$(MAKE) -C $(UBOOT_SRC_DIR) O=$(UBOOT_BUILD_DIR) $(UBOOT_DEFCONFIG)
+	@$(MAKE) -C $(UBOOT_SRC_DIR) O=$(UBOOT_BUILD_DIR) -j$(nproc)
 
-$(KERNEL_IMAGE): $(TOOLCHAIN_DIR)/bin/$(CROSS_COMPILE)gcc $(KERNEL_DIR)/Makefile
-	@echo "--- [prebuilt] Building Linux Kernel ---"
-	@$(MAKE) -C $(KERNEL_DIR) O=$(KERNEL_DIR)/build $(KERNEL_CONFIG)
-	@$(MAKE) -C $(KERNEL_DIR) O=$(KERNEL_DIR)/build -j$$(nproc)
+$(KERNEL_IMAGE): $(TOOLCHAIN_DIR)/bin/$(CROSS_COMPILE)gcc
+	@echo "--- [prebuilt] Building Linux Kernel (defconfig: $(KERNEL_DEFCONFIG)) ---"
+	@$(MAKE) -C $(KERNEL_SRC_DIR) O=$(KERNEL_BUILD_DIR) $(KERNEL_DEFCONFIG)
+	@$(MAKE) -C $(KERNEL_SRC_DIR) O=$(KERNEL_BUILD_DIR) -j$(nproc)
 
-$(ROOTFS_IMAGE): $(ROOTFS_DIR)
-	@echo "--- [prebuilt] Creating RootFS Image ---"
-	@echo "NOTE: This step requires sudo to mount the loopback device."
-	@echo "For a CI/CD environment, consider using userspace tools like 'genext2fs' or a containerized build step."
-	@mkdir -p $(shell dirname $(ROOTFS_IMAGE))
-	@dd if=/dev/zero of=$(ROOTFS_IMAGE) bs=1M count=$(shell echo $(ROOTFS_SIZE) | sed 's/G//' | awk '{print $$1 * 1024}')
-	@mkfs.ext4 $(ROOTFS_IMAGE)
-	@mkdir -p /tmp/rootfs_mount
-	@sudo mount -o loop $(ROOTFS_IMAGE) /tmp/rootfs_mount
-	@sudo rsync -aHAXx $(ROOTFS_DIR)/ /tmp/rootfs_mount/
-	@sudo umount /tmp/rootfs_mount
-	@rmdir /tmp/rootfs_mount
+# Create rootfs image using genext2fs (no sudo required)
+# NOTE: genext2fs must be installed on the host. It has been added to the Dockerfile.
+$(ROOTFS_IMAGE): $(ROOTFS_EXTRACT_DIR)/.extracted
+	@echo "--- [prebuilt] Creating RootFS Image (using genext2fs) ---"
+	@mkdir -p $(IMAGES_DIR)
+	@# Size in MB for the rootfs
+	@genext2fs -b 2048 -d $(ROOTFS_EXTRACT_DIR) $@
+	@# Apply rootfs overlay from board directory
+	@rsync -a $(BOARD_DIR)/rootfs_overlay/ $(ROOTFS_EXTRACT_DIR)/
+	@genext2fs -b 2048 -d $(ROOTFS_EXTRACT_DIR) $@
+
 
 $(QEMU_FW): $(UBOOT_BINARY) $(KERNEL_IMAGE) $(ROOTFS_IMAGE)
 	@echo "--- [prebuilt] Creating QEMU Flash Image ---"
-	@mkdir -p $(shell dirname $(QEMU_FW))
+	@mkdir -p $(IMAGES_DIR)
 	@dd if=/dev/zero of=$(QEMU_FW) bs=1M count=64
 	@dd if=$(UBOOT_BINARY) of=$(QEMU_FW) conv=notrunc
 
@@ -115,57 +95,18 @@ $(QEMU_FW): $(UBOOT_BINARY) $(KERNEL_IMAGE) $(ROOTFS_IMAGE)
 qemu: $(QEMU_FW)
 	@echo "--- [prebuilt] Running QEMU ---"
 	@qemu-system-aarch64 \
-		-M $(QEMU_MACHINE) \
-		-cpu $(QEMU_CPU) \
-		-m $(QEMU_MEMORY) \
+		-M virt \
+		-cpu cortex-a57 \
+		-m 2048 \
 		-nographic \
 		-pflash $(QEMU_FW) \
 		-drive if=virtio,file=$(ROOTFS_IMAGE),format=raw \
-		-kernel $(KERNEL_IMAGE) \
 		-append "root=/dev/vda rw console=ttyAMA0"
 
-qemu-debug: $(QEMU_FW)
-	@echo "--- [prebuilt] Running QEMU in GDB debug mode ---"
-	@echo "--- Waiting for GDB connection on localhost:1234 ---"
-	@qemu-system-aarch64 \
-		-M $(QEMU_MACHINE) \
-		-cpu $(QEMU_CPU) \
-		-m $(QEMU_MEMORY) \
-		-nographic \
-		-pflash $(QEMU_FW) \
-		-drive if=virtio,file=$(ROOTFS_IMAGE),format=raw \
-		-kernel $(KERNEL_IMAGE) \
-		-append "root=/dev/vda rw console=ttyAMA0" \
-		-s -S
-
-# --- Clean & Menuconfig Targets ---
+# --- Clean Target ---
 clean:
 	@echo "--- [prebuilt] Cleaning ---"
-	@$(MAKE) driver-clean
-	@sudo rm -rf sources toolchain prebuilt-rootfs output
+	@rm -rf $(BUILD_DIR) $(OUTPUT_DIR)
 	@echo "Done."
 
-menuconfig:
-	@echo "Target 'menuconfig' is not the main target for this workflow."
-	@echo "Use 'linux-menuconfig' or 'uboot-menuconfig' instead."
-
-linux-menuconfig: $(KERNEL_DIR)/Makefile
-	@$(MAKE) -C $(KERNEL_DIR) O=$(KERNEL_DIR)/build menuconfig
-
-uboot-menuconfig: $(UBOOT_DIR)/Makefile
-	@$(MAKE) -C $(UBOOT_DIR) O=$(UBOOT_DIR)/build menuconfig
-
-# --- Driver Development ---
-DRIVER_DIR := $(shell pwd)/sources/hello_driver
-
-driver-build: $(KERNEL_IMAGE)
-	@echo "--- [prebuilt] Building Example Driver ---"
-	@$(MAKE) -C $(DRIVER_DIR) KDIR=$(KERNEL_DIR)/build
-
-driver-clean:
-	@echo "--- [prebuilt] Cleaning Example Driver ---"
-	@if [ -d "$(KERNEL_DIR)" ]; then \
-		$(MAKE) -C $(DRIVER_DIR) clean KDIR=$(KERNEL_DIR)/build; \
-	fi
-
-.PHONY: build qemu qemu-debug clean driver-build driver-clean menuconfig linux-menuconfig uboot-menuconfig
+.PHONY: all build clean qemu

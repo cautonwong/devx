@@ -66,6 +66,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     texinfo \
     chrpath \
     socat \
+    genext2fs \
     # Database clients for linking
     libpq-dev \
     && apt-get clean && rm -rf /var/lib/apt/lists/*

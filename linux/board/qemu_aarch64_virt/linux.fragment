@@ -1,0 +1,9 @@
+# Buildroot config fragment for using local Linux kernel source
+BR2_LINUX_KERNEL_CUSTOM_GIT=y
+BR2_LINUX_KERNEL_CUSTOM_REPO_URL="$(TOPDIR)/../sources/linux"
+BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION="v6.5.8"
+
+# Explicitly choose ONE configuration method and disable the others
+BR2_LINUX_KERNEL_USE_DEFCONFIG=y
+BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=n
+BR2_LINUX_KERNEL_DEFCONFIG="defconfig"

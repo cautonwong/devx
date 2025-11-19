@@ -1,0 +1,12 @@
+# Buildroot config fragment for Radxa ROCK 5B U-Boot
+# Use the local git repository
+BR2_TARGET_UBOOT_CUSTOM_GIT=y
+BR2_TARGET_UBOOT_CUSTOM_REPO_URL="$(TOPDIR)/../sources/u-boot"
+BR2_TARGET_UBOOT_CUSTOM_REPO_VERSION="v2023.10"
+
+# Use the board-specific defconfig for the ROCK 5B
+BR2_TARGET_UBOOT_USE_DEFCONFIG=y
+BR2_TARGET_UBOOT_DEFCONFIG="rock-5b-rk3588"
+
+# The ROCK 5B requires a specific binary format which is handled by the defconfig
+# The defconfig selects ROCKCHIP_RK3588, which builds the idbloader.img and u-boot.itb

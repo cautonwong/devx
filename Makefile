@@ -36,12 +36,6 @@ BUILDROOT_URL := https://buildroot.org/downloads/$(BUILDROOT_TARBALL)
 TOOLCHAIN_TARBALL := gcc-arm-11.2-2022.02-x86_64-aarch64-none-linux-gnu.tar.xz
 TOOLCHAIN_URL := https://developer.arm.com/-/media/Files/downloads/gnu/11.2-2022.02/binrel/$(TOOLCHAIN_TARBALL)
 
-UBOOT_TARBALL := u-boot-$(PREBUILT_UBOOT_VERSION).tar.bz2
-UBOOT_URL := https://ftp.denx.de/pub/u-boot/$(UBOOT_TARBALL)
-
-KERNEL_TARBALL := linux-$(PREBUILT_KERNEL_VERSION).tar.xz
-KERNEL_URL := https://cdn.kernel.org/pub/linux/kernel/v6.x/$(KERNEL_TARBALL)
-
 # --- BSP Linux: Prebuilt RootFS ---
 # We create a tarball from the debootstrap output to avoid re-running it.
 ROOTFS_DEB_DIR := $(LINUX_DIR)/prebuilt-rootfs/ubuntu-jammy-arm64
@@ -55,15 +49,24 @@ FREERTOS_URL := https://github.com/FreeRTOS/FreeRTOS-Kernel/archive/refs/tags/V$
 ZEPHYR_ZIP := zephyr-v$(ZEPHYR_VERSION).zip
 ZEPHYR_URL := https://github.com/zephyrproject-rtos/zephyr/archive/refs/tags/v$(ZEPHYR_VERSION).zip
 
+# --- RTOS: ThreadX ---
+THREADX_ZIP := threadx-$(THREADX_VERSION).zip
+THREADX_URL := https://github.com/azure-rtos/threadx/archive/refs/tags/v$(THREADX_VERSION).zip
+
+# --- RTOS Toolchain ---
+ARM_GNU_TOOLCHAIN_TARBALL := arm-gnu-toolchain-$(ARM_GNU_TOOLCHAIN_VERSION)-x86_64-arm-none-eabi.tar.xz
+ARM_GNU_TOOLCHAIN_URL := https://developer.arm.com/-/media/Files/downloads/gnu/$(ARM_GNU_TOOLCHAIN_VERSION)/binrel/$(ARM_GNU_TOOLCHAIN_TARBALL)
+
+
 # List of all downloadable files
 DOWNLOAD_TARGETS := \
 	$(DOWNLOADS_DIR)/$(FLUTTER_TARBALL) \
 	$(DOWNLOADS_DIR)/$(BUILDROOT_TARBALL) \
 	$(DOWNLOADS_DIR)/$(TOOLCHAIN_TARBALL) \
-	$(DOWNLOADS_DIR)/$(UBOOT_TARBALL) \
-	$(DOWNLOADS_DIR)/$(KERNEL_TARBALL) \
 	$(DOWNLOADS_DIR)/$(FREERTOS_ZIP) \
-	$(DOWNLOADS_DIR)/$(ZEPHYR_ZIP)
+	$(DOWNLOADS_DIR)/$(ZEPHYR_ZIP) \
+	$(DOWNLOADS_DIR)/$(THREADX_ZIP) \
+	$(DOWNLOADS_DIR)/$(ARM_GNU_TOOLCHAIN_TARBALL)
 
 # Main download target
 downloads: $(DOWNLOAD_TARGETS) $(DOWNLOADS_DIR)/$(ROOTFS_TARBALL)
@@ -84,10 +87,10 @@ $(DOWNLOADS_DIR)/%:
 $(DOWNLOADS_DIR)/$(FLUTTER_TARBALL): FLUTTER_URL := $(FLUTTER_URL)
 $(DOWNLOADS_DIR)/$(BUILDROOT_TARBALL): BUILDROOT_URL := $(BUILDROOT_URL)
 $(DOWNLOADS_DIR)/$(TOOLCHAIN_TARBALL): TOOLCHAIN_URL := $(TOOLCHAIN_URL)
-$(DOWNLOADS_DIR)/$(UBOOT_TARBALL): UBOOT_URL := $(UBOOT_URL)
-$(DOWNLOADS_DIR)/$(KERNEL_TARBALL): KERNEL_URL := $(KERNEL_URL)
 $(DOWNLOADS_DIR)/$(FREERTOS_ZIP): FREERTOS_URL := $(FREERTOS_URL)
 $(DOWNLOADS_DIR)/$(ZEPHYR_ZIP): ZEPHYR_URL := $(ZEPHYR_URL)
+$(DOWNLOADS_DIR)/$(THREADX_ZIP): THREADX_URL := $(THREADX_URL)
+$(DOWNLOADS_DIR)/$(ARM_GNU_TOOLCHAIN_TARBALL): ARM_GNU_TOOLCHAIN_URL := $(ARM_GNU_TOOLCHAIN_URL)
 
 # Special target to create the rootfs tarball
 # This should be run once to prepare the artifact for the 'prebuilt' workflow.

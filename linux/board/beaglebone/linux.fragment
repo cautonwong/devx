@@ -1,0 +1,13 @@
+# Buildroot config fragment for BeagleBone Linux kernel
+# Use the local git repository
+BR2_LINUX_KERNEL_CUSTOM_GIT=y
+BR2_LINUX_KERNEL_CUSTOM_REPO_URL="$(TOPDIR)/../sources/linux"
+BR2_LINUX_KERNEL_CUSTOM_REPO_VERSION="v6.5.8"
+
+# Use the board-specific defconfig for the OMAP2+ architecture
+BR2_LINUX_KERNEL_USE_DEFCONFIG=y
+BR2_LINUX_KERNEL_DEFCONFIG="omap2plus"
+
+# Also build the Device Tree Blobs, which are essential
+BR2_LINUX_KERNEL_DTS_SUPPORT=y
+BR2_LINUX_KERNEL_INTREE_DTS_NAME="am335x-boneblack"
