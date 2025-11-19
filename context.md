@@ -187,3 +187,6 @@ threadx本身的源码 通过顶层makefile保留其download和git两个选项 �
 编写三个以上的极具代表性的示例(特别是threadx module/netxduo/filex)
 
 
+frontend重命名为web 作为web前端开发boilerplate
+css使用tailwindcss
+符合最佳实践地编写三个极具代表性的 复杂度高 页面多的app 2
